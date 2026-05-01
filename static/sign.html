@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>חתימה על מסמך</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#1a202c}
+    header{background:#2563eb;color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px}
+    header h1{font-size:18px;font-weight:600}
+    main{padding:20px;max-width:780px;margin:0 auto}
+    .card{background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:20px}
+    .card h2{font-size:17px;font-weight:600;margin-bottom:16px;color:#0f172a}
+    label{display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:5px}
+    input{width:100%;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin-bottom:16px;outline:none;transition:border .15s}
+    input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+    .btn{padding:12px 24px;border-radius:8px;border:none;font-size:15px;font-weight:500;cursor:pointer;transition:all .15s;width:100%;margin-top:16px}
+    .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+    .btn-ghost{background:#fff;border:1px solid #cbd5e1;color:#374151;font-size:13px;padding:7px 16px;width:auto;margin-top:0}
+    .btn:disabled{background:#94a3b8;cursor:not-allowed}
+    .pdf-preview{background:#374151;padding:16px;border-radius:10px;overflow:auto;text-align:center}
+    #sign-canvas{box-shadow:0 4px 20px rgba(0,0,0,.3);max-width:100%}
+    .page-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;font-size:13px;color:#64748b}
+    .sig-wrap{border:2px dashed #2563eb;border-radius:10px;background:#f8fbff;overflow:hidden}
+    #pad-canvas{display:block;width:100%;height:180px;touch-action:none;cursor:crosshair}
+    .sig-footer{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-top:1px solid #e2e8f0}
+    .sig-hint{font-size:12px;color:#94a3b8}
+    .state{display:none}
+    .state.active{display:block}
+    .center-state{text-align:center;padding:48px 20px}
+    .big-icon{font-size:64px;margin-bottom:16px}
+    .center-state h2{font-size:22px;font-weight:700;margin-bottom:8px}
+    .center-state p{color:#64748b;font-size:15px;line-height:1.6}
+    .success-title{color:#059669}
+    .error-title{color:#dc2626}
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:24px">✍️</span>
+  <h1>חתימה על מסמך</h1>
+</header>
+
+<main>
+  <!-- Loading -->
+  <div id="state-loading" class="state active card center-state">
+    <p>טוען מסמך…</p>
+  </div>
+
+  <!-- Main signing UI -->
+  <div id="state-main" class="state">
+    <div class="card">
+      <h2>📄 המסמך לחתימה</h2>
+      <div class="pdf-preview">
+        <canvas id="sign-canvas"></canvas>
+      </div>
+      <div class="page-nav">
+        <button class="btn btn-ghost" onclick="prevPage()">‹</button>
+        <span id="page-info">עמוד 1 מ-1</span>
+        <button class="btn btn-ghost" onclick="nextPage()">›</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✍️ חתימתך</h2>
+      <label>שמך המלא</label>
+      <input id="signer-name" type="text" placeholder="ישראל ישראלי" autocomplete="name" />
+      <label>חתום כאן (עכבר או אצבע):</label>
+      <div class="sig-wrap">
+        <canvas id="pad-canvas"></canvas>
+        <div class="sig-footer">
+          <span class="sig-hint">גרור/הקש כדי לחתום</span>
+          <button class="btn btn-ghost" onclick="clearPad()">🗑️ נקה</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="submit-btn" onclick="submit()">✅ אשר וחתום</button>
+    </div>
+  </div>
+
+  <!-- Success -->
+  <div id="state-success" class="state card">
+    <div class="center-state">
+      <div class="big-icon">✅</div>
+      <h2 class="success-title">המסמך נחתם בהצלחה!</h2>
+      <p>החתימה נשמרה.<br>ניתן לסגור חלון זה.</p>
+    </div>
+  </div>
+
+  <!-- Already signed -->
+  <div id="state-already" class="state card">
+    <div class="center-state">
+      <div class="big-icon">✅</div>
+      <h2 class="success-title">מסמך זה כבר נחתם</h2>
+      <p>החתימה בוצעה בעבר.</p>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="state-error" class="state card">
+    <div class="center-state">
+      <div class="big-icon">❌</div>
+      <h2 class="error-title">הקישור אינו תקין</h2>
+      <p>ייתכן שפג תוקפו או שהועתק בצורה שגויה.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const sessionId = location.pathname.split('/').pop();
+let pdfDoc = null, currentPage = 1, totalPages = 1, pad = null;
+
+function setState(name) {
+  document.querySelectorAll('.state').forEach(s => s.classList.remove('active'));
+  document.getElementById('state-' + name).classList.add('active');
+}
+
+async function init() {
+  try {
+    const res = await fetch(`/api/sessions/${sessionId}`);
+    if (!res.ok) { setState('error'); return; }
+    const data = await res.json();
+
+    if (data.session.status === 'signed') { setState('already'); return; }
+
+    // Load PDF
+    pdfDoc = await pdfjsLib.getDocument(`/api/templates/${data.template.id}/pdf`).promise;
+    totalPages = pdfDoc.numPages;
+    await renderPage(1);
+
+    // Setup signature pad with correct pixel ratio
+    initPad();
+
+    setState('main');
+  } catch {
+    setState('error');
+  }
+}
+
+async function renderPage(num) {
+  const page    = await pdfDoc.getPage(num);
+  const canvas  = document.getElementById('sign-canvas');
+  const maxW    = canvas.parentElement.clientWidth - 32;
+  const base    = page.getViewport({ scale: 1 });
+  const sc      = Math.min(maxW / base.width, 1.8);
+  const vp      = page.getViewport({ scale: sc });
+  canvas.width  = vp.width;
+  canvas.height = vp.height;
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+  document.getElementById('page-info').textContent = `עמוד ${num} מ-${totalPages}`;
+}
+
+function prevPage() { if (currentPage > 1)          { currentPage--; renderPage(currentPage); } }
+function nextPage() { if (currentPage < totalPages)  { currentPage++; renderPage(currentPage); } }
+
+function initPad() {
+  const canvas = document.getElementById('pad-canvas');
+  const ratio  = Math.max(window.devicePixelRatio || 1, 1);
+  canvas.width  = canvas.offsetWidth  * ratio;
+  canvas.height = canvas.offsetHeight * ratio;
+  canvas.getContext('2d').scale(ratio, ratio);
+  pad = new SignaturePad(canvas, {
+    backgroundColor: 'rgba(0,0,0,0)',
+    penColor: '#1e3a8a',
+    minWidth: 1.5,
+    maxWidth: 3.5,
+    velocityFilterWeight: 0.7,
+  });
+}
+
+function clearPad() { if (pad) pad.clear(); }
+
+window.addEventListener('resize', () => {
+  if (!pad) return;
+  const data   = pad.toData();
+  const canvas = document.getElementById('pad-canvas');
+  const ratio  = Math.max(window.devicePixelRatio || 1, 1);
+  canvas.width  = canvas.offsetWidth  * ratio;
+  canvas.height = canvas.offsetHeight * ratio;
+  canvas.getContext('2d').scale(ratio, ratio);
+  pad.clear();
+  pad.fromData(data);
+});
+
+async function submit() {
+  const name = document.getElementById('signer-name').value.trim();
+  if (!name)       { alert('נא להזין שם מלא'); return; }
+  if (pad.isEmpty()) { alert('נא לחתום לפני האישור'); return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'שולח…';
+
+  const res = await fetch(`/api/sessions/${sessionId}/sign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signature:   pad.toDataURL('image/png'),
+      signer_name: name,
+    }),
+  });
+
+  if (res.ok) {
+    setState('success');
+  } else {
+    btn.disabled = false;
+    btn.textContent = '✅ אשר וחתום';
+    alert('שגיאה. נסה שוב.');
+  }
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מערכת חתימה דיגיטלית</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#1a202c;min-height:100vh}
+    header{background:#2563eb;color:#fff;padding:16px 28px;display:flex;align-items:center;gap:12px}
+    header h1{font-size:20px;font-weight:600}
+    nav{background:#fff;border-bottom:1px solid #e2e8f0;display:flex;padding:0 28px;gap:4px}
+    nav button{padding:14px 18px;border:none;background:none;font-size:14px;cursor:pointer;color:#64748b;border-bottom:3px solid transparent;font-weight:500;transition:all .15s}
+    nav button.active{color:#2563eb;border-bottom-color:#2563eb}
+    nav button:hover:not(.active){color:#1e40af;background:#f8fafc}
+    main{padding:28px;max-width:1100px;margin:0 auto}
+    .section{display:none}.section.active{display:block}
+    .card{background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:20px}
+    .card h2{font-size:17px;font-weight:600;margin-bottom:18px;color:#0f172a}
+    .btn{padding:9px 18px;border-radius:8px;border:none;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;line-height:1.4}
+    .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+    .btn-success{background:#059669;color:#fff}.btn-success:hover{background:#047857}
+    .btn-ghost{background:#fff;border:1px solid #cbd5e1;color:#374151}.btn-ghost:hover{background:#f8fafc}
+    .btn-danger{background:#dc2626;color:#fff}.btn-danger:hover{background:#b91c1c}
+    .btn-sm{padding:6px 12px;font-size:12px}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    label{display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:5px}
+    input,select{width:100%;padding:9px 13px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:14px;outline:none;transition:border .15s}
+    input:focus,select:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+    .template-list{display:grid;gap:10px}
+    .template-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;display:flex;justify-content:space-between;align-items:center;transition:box-shadow .15s}
+    .template-item:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+    .template-item .name{font-weight:600;font-size:15px}
+    .template-item .meta{font-size:12px;color:#64748b;margin-top:3px}
+    .template-item .actions{display:flex;gap:8px;flex-shrink:0}
+    .pdf-editor{background:#374151;padding:20px;border-radius:10px;overflow:auto;max-height:68vh;position:relative}
+    .pdf-canvas-wrapper{position:relative;display:inline-block;cursor:crosshair;user-select:none}
+    #pdf-canvas{display:block;box-shadow:0 4px 24px rgba(0,0,0,.35)}
+    .field-overlay{position:absolute;top:0;left:0;pointer-events:none}
+    .field-marker{position:absolute;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;pointer-events:all;cursor:move;white-space:nowrap;padding:0 6px}
+    .field-marker.text-type{background:rgba(37,99,235,.18);border:2px solid #2563eb;color:#1e40af}
+    .field-marker.signature-type{background:rgba(5,150,105,.18);border:2px solid #059669;color:#065f46}
+    .remove-btn{position:absolute;top:-8px;right:-8px;width:18px;height:18px;background:#dc2626;color:#fff;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;line-height:1}
+    .toolbar{display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
+    .field-type-btn{padding:9px 16px;border-radius:8px;border:2px solid #e2e8f0;background:#fff;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
+    .field-type-btn.sel-text{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
+    .field-type-btn.sel-sig{border-color:#059669;background:#f0fdf4;color:#065f46}
+    .page-nav{display:flex;align-items:center;gap:8px;font-size:13px;color:#64748b}
+    .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:500}
+    .badge-pending{background:#fef9c3;color:#854d0e}
+    .badge-signed{background:#dcfce7;color:#14532d}
+    .link-box{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;font-family:monospace;font-size:13px;word-break:break-all;color:#1e40af;margin:12px 0}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center}
+    .modal{background:#fff;border-radius:14px;padding:28px;width:420px;max-width:92vw;box-shadow:0 8px 40px rgba(0,0,0,.18)}
+    .modal h3{font-size:17px;font-weight:600;margin-bottom:20px}
+    .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+    .sessions-list{display:grid;gap:10px}
+    .session-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;display:flex;justify-content:space-between;align-items:center}
+    .session-item .name{font-weight:600}
+    .session-item .meta{font-size:12px;color:#64748b;margin-top:3px}
+    .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:12px 22px;border-radius:10px;font-size:14px;z-index:999;pointer-events:none;animation:slideUp .2s}
+    @keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(8px)}}
+    .empty-state{text-align:center;padding:44px 20px;color:#94a3b8}
+    .empty-state .icon{font-size:44px;margin-bottom:12px}
+    .empty-state p{font-size:14px}
+    .fields-chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
+    .field-chip{padding:4px 12px;border-radius:99px;font-size:12px;font-weight:500}
+    .chip-text{background:#eff6ff;color:#1d4ed8}
+    .chip-sig{background:#f0fdf4;color:#065f46}
+    .row{display:flex;gap:10px;align-items:flex-end}
+    .row > *{flex:1}
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:26px">✍️</span>
+  <h1>מערכת חתימה דיגיטלית</h1>
+</header>
+
+<nav>
+  <button class="active" onclick="showSection('dashboard')">🏠 ראשי</button>
+  <button onclick="showSection('templates')">📁 תבניות</button>
+  <button onclick="showSection('send')">📨 שלח לחתימה</button>
+  <button onclick="showSection('signed')">✅ מסמכים חתומים</button>
+</nav>
+
+<main>
+
+  <!-- Dashboard -->
+  <div id="section-dashboard" class="section active">
+    <div class="card">
+      <h2>מה תרצי לעשות?</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="showSection('templates')">📁 ניהול תבניות</button>
+        <button class="btn btn-success" onclick="showSection('send')">📨 שלח מסמך לחתימה</button>
+        <button class="btn btn-ghost" onclick="showSection('signed')">✅ מסמכים חתומים</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Templates -->
+  <div id="section-templates" class="section">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <h2>תבניות</h2>
+        <button class="btn btn-primary" onclick="showUploadModal()">+ תבנית חדשה</button>
+      </div>
+      <div id="templates-list" class="template-list">
+        <div class="empty-state"><div class="icon">📄</div><p>אין תבניות עדיין. לחצי "+ תבנית חדשה"</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF Field Editor -->
+  <div id="section-editor" class="section">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <button class="btn btn-ghost btn-sm" onclick="showSection('templates');loadTemplates()">← חזור</button>
+        <h2 id="editor-title">עריכת שדות</h2>
+      </div>
+      <p style="font-size:13px;color:#64748b;margin-bottom:16px">בחרי סוג שדה → לחצי על ה-PDF במקום שבו תרצי לשים אותו.</p>
+
+      <div class="toolbar">
+        <div style="display:flex;gap:8px">
+          <button id="btn-text" class="field-type-btn sel-text" onclick="selectType('text')">📝 שדה טקסט</button>
+          <button id="btn-sig" class="field-type-btn" onclick="selectType('signature')">✍️ חתימה</button>
+        </div>
+        <div class="page-nav">
+          <button class="btn btn-ghost btn-sm" onclick="prevPage()">‹ קודם</button>
+          <span id="page-info">עמוד 1 מ-1</span>
+          <button class="btn btn-ghost btn-sm" onclick="nextPage()">הבא ›</button>
+        </div>
+        <button class="btn btn-success" onclick="saveFields()">💾 שמור</button>
+      </div>
+
+      <div class="pdf-editor">
+        <div class="pdf-canvas-wrapper" id="canvas-wrapper" onclick="handleClick(event)">
+          <canvas id="pdf-canvas"></canvas>
+          <div class="field-overlay" id="field-overlay"></div>
+        </div>
+      </div>
+
+      <div id="fields-chips" class="fields-chips"></div>
+    </div>
+  </div>
+
+  <!-- Send -->
+  <div id="section-send" class="section">
+    <div class="card">
+      <h2>שלח מסמך לחתימה</h2>
+      <label>בחרי תבנית</label>
+      <select id="send-select" onchange="onTemplateSelect()">
+        <option value="">-- בחרי תבנית --</option>
+      </select>
+      <div id="send-fields"></div>
+      <button id="btn-send" class="btn btn-success" onclick="createSession()" style="display:none">📨 צור קישור לחתימה</button>
+    </div>
+
+    <div id="send-result" class="card" style="display:none">
+      <h2>קישור מוכן לשליחה</h2>
+      <p style="font-size:13px;color:#64748b">שלחי את הקישור הזה לאדם שצריך לחתום:</p>
+      <div class="link-box" id="link-display"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="copyLink()">📋 העתק קישור</button>
+        <button class="btn btn-ghost" onclick="sendWhatsApp()">💬 שלח ב-WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signed -->
+  <div id="section-signed" class="section">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <h2>מסמכים חתומים</h2>
+        <button class="btn btn-ghost btn-sm" onclick="loadSessions()">🔄 רענן</button>
+      </div>
+      <div id="sessions-list" class="sessions-list">
+        <div class="empty-state"><div class="icon">📋</div><p>אין מסמכים עדיין</p></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Upload Modal -->
+<div id="modal-upload" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <h3>📁 תבנית חדשה</h3>
+    <label>שם התבנית</label>
+    <input id="m-name" type="text" placeholder="לדוגמה: חוזה שכירות" />
+    <label>קובץ PDF</label>
+    <input id="m-file" type="file" accept=".pdf" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-upload')">ביטול</button>
+      <button class="btn btn-primary" onclick="uploadTemplate()">העלה</button>
+    </div>
+  </div>
+</div>
+
+<!-- Field Name Modal -->
+<div id="modal-field" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <h3 id="mf-title">הוסף שדה</h3>
+    <label id="mf-label">שם השדה</label>
+    <input id="mf-name" type="text" placeholder="לדוגמה: שם_מלא" />
+    <div id="mf-size-wrap">
+      <label>גודל</label>
+      <select id="mf-size">
+        <option value="medium">בינוני</option>
+        <option value="small">קטן</option>
+        <option value="large">גדול</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-field')">ביטול</button>
+      <button class="btn btn-primary" onclick="confirmField()">הוסף</button>
+    </div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── State ──────────────────────────────────────────────────────────────────
+let currentTemplateId = null;
+let currentFields     = [];
+let currentType       = 'text';
+let pdfDoc            = null;
+let currentPage       = 1;
+let totalPages        = 1;
+let pendingCoords     = null;
+let currentLink       = null;
+const scale           = 1.5;
+
+// ── Nav ────────────────────────────────────────────────────────────────────
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  const order = ['dashboard','templates','send','signed'];
+  const i = order.indexOf(name);
+  if (i >= 0) document.querySelectorAll('nav button')[i].classList.add('active');
+  if (name === 'templates') loadTemplates();
+  if (name === 'send')      loadTemplatesForSend();
+  if (name === 'signed')    loadSessions();
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, ms = 2600) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+// ── Modal helpers ──────────────────────────────────────────────────────────
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function showUploadModal() {
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-file').value = '';
+  document.getElementById('modal-upload').style.display = 'flex';
+}
+
+// ── Templates ──────────────────────────────────────────────────────────────
+async function loadTemplates() {
+  const res  = await fetch('/api/templates');
+  const list = await res.json();
+  const el   = document.getElementById('templates-list');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📄</div><p>אין תבניות. לחצי "+ תבנית חדשה"</p></div>';
+    return;
+  }
+  el.innerHTML = list.map(t => {
+    const fields  = JSON.parse(t.fields || '[]');
+    const nText   = fields.filter(f => f.type === 'text').length;
+    const nSig    = fields.filter(f => f.type === 'signature').length;
+    return `
+    <div class="template-item">
+      <div>
+        <div class="name">📄 ${t.name}</div>
+        <div class="meta">${nText} שדות טקסט · ${nSig} חתימות</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" onclick="openEditor('${t.id}')">✏️ ערוך שדות</button>
+        <button class="btn btn-success btn-sm" onclick="quickSend('${t.id}')">📨 שלח</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTemplate('${t.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function uploadTemplate() {
+  const name = document.getElementById('m-name').value.trim();
+  const file = document.getElementById('m-file').files[0];
+  if (!name || !file) { toast('נא למלא שם ולבחור קובץ'); return; }
+  const fd = new FormData();
+  fd.append('name', name); fd.append('file', file);
+  const res  = await fetch('/api/templates', { method: 'POST', body: fd });
+  const data = await res.json();
+  closeModal('modal-upload');
+  toast('התבנית הועלתה! עכשיו סמני את השדות ✅');
+  await loadTemplates();
+  openEditor(data.id);
+}
+
+async function deleteTemplate(id) {
+  if (!confirm('למחוק תבנית זו?')) return;
+  await fetch(`/api/templates/${id}`, { method: 'DELETE' });
+  toast('נמחק'); loadTemplates();
+}
+
+// ── PDF Editor ─────────────────────────────────────────────────────────────
+async function openEditor(templateId) {
+  const res  = await fetch('/api/templates');
+  const list = await res.json();
+  const t    = list.find(x => x.id === templateId);
+  if (!t) return;
+  currentTemplateId = templateId;
+  currentFields     = JSON.parse(t.fields || '[]');
+  document.getElementById('editor-title').textContent = `עריכת שדות — ${t.name}`;
+  showSection('editor');
+  pdfDoc = await pdfjsLib.getDocument(`/api/templates/${templateId}/pdf`).promise;
+  totalPages = pdfDoc.numPages;
+  currentPage = 1;
+  await renderPage(currentPage);
+}
+
+async function renderPage(num) {
+  const page     = await pdfDoc.getPage(num);
+  const viewport = page.getViewport({ scale });
+  const canvas   = document.getElementById('pdf-canvas');
+  canvas.width   = viewport.width;
+  canvas.height  = viewport.height;
+  const overlay = document.getElementById('field-overlay');
+  overlay.style.width  = viewport.width  + 'px';
+  overlay.style.height = viewport.height + 'px';
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  document.getElementById('page-info').textContent = `עמוד ${num} מ-${totalPages}`;
+  renderMarkers();
+}
+
+function prevPage() { if (currentPage > 1) { currentPage--; renderPage(currentPage); } }
+function nextPage() { if (currentPage < totalPages) { currentPage++; renderPage(currentPage); } }
+
+function selectType(type) {
+  currentType = type;
+  document.getElementById('btn-text').className = 'field-type-btn' + (type === 'text'      ? ' sel-text' : '');
+  document.getElementById('btn-sig') .className = 'field-type-btn' + (type === 'signature' ? ' sel-sig'  : '');
+}
+
+function handleClick(e) {
+  const canvas = document.getElementById('pdf-canvas');
+  const rect   = canvas.getBoundingClientRect();
+  const cx     = e.clientX - rect.left;
+  const cy     = e.clientY - rect.top;
+  // Screen → PDF coords
+  const pdfX   = cx / scale;
+  const pdfY   = cy / scale;
+  pendingCoords = { pdfX, pdfY };
+
+  const isSig = currentType === 'signature';
+  document.getElementById('mf-title').textContent   = isSig ? '✍️ שדה חתימה' : '📝 שדה טקסט';
+  document.getElementById('mf-label').textContent   = isSig ? 'שם (ניתן להשאיר "חתימה")' : 'שם השדה (לדוגמה: שם_מלא)';
+  document.getElementById('mf-name').value          = isSig ? 'חתימה' : '';
+  document.getElementById('mf-size-wrap').style.display = isSig ? 'none' : 'block';
+  document.getElementById('modal-field').style.display  = 'flex';
+  setTimeout(() => document.getElementById('mf-name').focus(), 80);
+}
+
+function confirmField() {
+  const name = document.getElementById('mf-name').value.trim();
+  if (!name) { toast('נא להזין שם לשדה'); return; }
+  const isSig  = currentType === 'signature';
+  const size   = document.getElementById('mf-size').value;
+  const dims   = { small:[100,20], medium:[150,25], large:[200,30] };
+  const [w, h] = isSig ? [160, 60] : dims[size];
+  currentFields.push({
+    id: Date.now().toString(),
+    name, type: currentType,
+    page: currentPage - 1,
+    x_pdf: pendingCoords.pdfX,
+    y_pdf: pendingCoords.pdfY,
+    width_pdf: w, height_pdf: h,
+    fontsize: size === 'small' ? 9 : size === 'large' ? 13 : 11
+  });
+  closeModal('modal-field');
+  renderMarkers(); updateChips();
+  toast('שדה נוסף!');
+}
+
+function renderMarkers() {
+  const overlay = document.getElementById('field-overlay');
+  overlay.innerHTML = '';
+  currentFields.filter(f => f.page === currentPage - 1).forEach(f => {
+    const sx = f.x_pdf * scale;
+    const sy = f.y_pdf * scale;
+    const sw = f.width_pdf  * scale;
+    const sh = f.height_pdf * scale;
+    const m  = document.createElement('div');
+    m.className = `field-marker ${f.type === 'signature' ? 'signature-type' : 'text-type'}`;
+    m.style.cssText = `left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px`;
+    m.innerHTML = `<span>${f.type === 'signature' ? '✍️' : '📝'} ${f.name}</span>
+                   <span class="remove-btn" onclick="removeField('${f.id}')">×</span>`;
+    overlay.appendChild(m);
+  });
+}
+
+function removeField(id) {
+  currentFields = currentFields.filter(f => f.id !== id);
+  renderMarkers(); updateChips();
+}
+
+function updateChips() {
+  const el = document.getElementById('fields-chips');
+  el.innerHTML = currentFields.map(f =>
+    `<span class="field-chip ${f.type==='signature'?'chip-sig':'chip-text'}">${f.type==='signature'?'✍️':'📝'} ${f.name} (עמ׳ ${f.page+1})</span>`
+  ).join('');
+}
+
+async function saveFields() {
+  await fetch(`/api/templates/${currentTemplateId}/fields`, {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ fields: currentFields })
+  });
+  toast('השדות נשמרו ✅');
+}
+
+// ── Send ───────────────────────────────────────────────────────────────────
+async function loadTemplatesForSend() {
+  const res  = await fetch('/api/templates');
+  const list = await res.json();
+  const sel  = document.getElementById('send-select');
+  sel.innerHTML = '<option value="">-- בחרי תבנית --</option>' +
+    list.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  document.getElementById('send-result').style.display = 'none';
+}
+
+async function onTemplateSelect() {
+  const id = document.getElementById('send-select').value;
+  document.getElementById('send-fields').innerHTML = '';
+  document.getElementById('btn-send').style.display = 'none';
+  document.getElementById('send-result').style.display = 'none';
+  if (!id) return;
+  const res    = await fetch('/api/templates');
+  const list   = await res.json();
+  const t      = list.find(x => x.id === id);
+  if (!t) return;
+  const fields = JSON.parse(t.fields || '[]').filter(f => f.type === 'text');
+  if (fields.length) {
+    document.getElementById('send-fields').innerHTML =
+      `<p style="font-size:13px;color:#374151;margin:4px 0 10px">מלאי את הפרטים:</p>` +
+      fields.map(f => `<label>${f.name}</label><input id="fv-${f.name}" type="text" placeholder="${f.name}" />`).join('');
+  }
+  document.getElementById('btn-send').style.display = 'block';
+}
+
+async function createSession() {
+  const templateId = document.getElementById('send-select').value;
+  if (!templateId) { toast('בחרי תבנית'); return; }
+  const res    = await fetch('/api/templates');
+  const list   = await res.json();
+  const t      = list.find(x => x.id === templateId);
+  const fields = JSON.parse(t.fields || '[]').filter(f => f.type === 'text');
+  const vals   = {};
+  fields.forEach(f => { vals[f.name] = document.getElementById('fv-' + f.name)?.value || ''; });
+  const res2   = await fetch('/api/sessions', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ template_id: templateId, field_values: vals })
+  });
+  const data   = await res2.json();
+  currentLink  = `${location.origin}/sign/${data.session_id}`;
+  document.getElementById('link-display').textContent = currentLink;
+  document.getElementById('send-result').style.display = 'block';
+  document.getElementById('send-result').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyLink() {
+  navigator.clipboard.writeText(currentLink);
+  toast('הקישור הועתק! 📋');
+}
+
+function sendWhatsApp() {
+  const text = encodeURIComponent(`שלום, מצורף קישור לחתימה על המסמך:\n${currentLink}`);
+  window.open(`https://wa.me/?text=${text}`, '_blank');
+}
+
+async function quickSend(templateId) {
+  showSection('send');
+  await loadTemplatesForSend();
+  document.getElementById('send-select').value = templateId;
+  await onTemplateSelect();
+}
+
+// ── Sessions ───────────────────────────────────────────────────────────────
+async function loadSessions() {
+  const [sRes, tRes] = await Promise.all([fetch('/api/sessions'), fetch('/api/templates')]);
+  const sessions  = await sRes.json();
+  const templates = await tRes.json();
+  const tMap      = Object.fromEntries(templates.map(t => [t.id, t.name]));
+  const el        = document.getElementById('sessions-list');
+  if (!sessions.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>אין מסמכים עדיין</p></div>';
+    return;
+  }
+  el.innerHTML = sessions.map(s => {
+    const date   = new Date(s.created_at).toLocaleDateString('he-IL');
+    const signed = s.status === 'signed';
+    return `
+    <div class="session-item">
+      <div>
+        <div class="name">${tMap[s.template_id] || '—'}</div>
+        <div class="meta">${date}${s.signer_name ? ' · ' + s.signer_name : ''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="badge badge-${s.status}">${signed ? '✅ נחתם' : '⏳ ממתין'}</span>
+        ${signed
+          ? `<button class="btn btn-ghost btn-sm" onclick="window.open('/api/sessions/${s.id}/download','_blank')">⬇️ הורד</button>`
+          : `<button class="btn btn-ghost btn-sm" onclick="copySessionLink('${s.id}')">📋 קישור</button>`
+        }
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function copySessionLink(id) {
+  navigator.clipboard.writeText(`${location.origin}/sign/${id}`);
+  toast('הקישור הועתק! 📋');
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+loadTemplates();
+</script>
+</body>
+</html>
